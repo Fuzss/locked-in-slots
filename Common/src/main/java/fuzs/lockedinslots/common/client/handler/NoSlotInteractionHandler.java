@@ -11,6 +11,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -33,12 +34,17 @@ public class NoSlotInteractionHandler {
     public static final Identifier LOCKED_SLOT_LOCATION = LockedInSlots.id("container/slot/locked");
     public static final String KEY_SLOT_UNLOCK = "screen.slot.unlock";
 
+    public static @Nullable Slot getHoveredSlot(AbstractContainerScreen<?> screen) {
+        SlotWidget hoveredSlotWidget = screen.getHoveredSlot();
+        return hoveredSlotWidget != null ? hoveredSlotWidget.slot() : null;
+    }
+
     private static boolean isHoveringLockedSlot(AbstractContainerScreen<?> screen) {
         return isHoveringLockedSlot(screen, false, false);
     }
 
     public static boolean isHoveringLockedSlot(AbstractContainerScreen<?> screen, boolean ignoreCarriedStack, boolean mustBeEmpty) {
-        Slot hoveredSlot = screen.hoveredSlot;
+        Slot hoveredSlot = getHoveredSlot(screen);
         if (hoveredSlot != null && hoveredSlot.container instanceof Inventory) {
             if (mustBeEmpty != hoveredSlot.hasItem() && WorldSlotsStorage.isSlotLocked(hoveredSlot)) {
                 if (mustBeEmpty || ignoreCarriedStack || CommonHelper.hasShiftDown() || CommonHelper.hasAltDown()
@@ -69,7 +75,7 @@ public class NoSlotInteractionHandler {
 
     public static EventResult onBeforeMouseRelease(AbstractContainerScreen<?> screen, MouseButtonEvent mouseButtonEvent) {
         if (LockedInSlots.CONFIG.get(ClientConfig.class).preventDoubleClickActionsForLockedItems) {
-            Slot hoveredSlot = screen.getHoveredSlot(mouseButtonEvent.x(), mouseButtonEvent.y());
+            Slot hoveredSlot = getHoveredSlot(screen);
             if (hoveredSlot != null && screen.doubleclick
                     && mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT && screen.getMenu()
                     .canTakeItemForPickAll(ItemStack.EMPTY, hoveredSlot)) {
@@ -114,13 +120,14 @@ public class NoSlotInteractionHandler {
         return EventResult.PASS;
     }
 
-    public static void onAfterExtract(AbstractContainerScreen<?> screen, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public static void onAfterExtract(AbstractContainerScreen<?> screen, GuiGraphicsExtractor guiGraphics) {
         if (!LockedInSlots.CONFIG.get(ClientConfig.class).unlockSlotHint) {
             return;
         }
 
         if (isHoveringLockedSlot(screen, true, true)) {
-            guiGraphics.setTooltipForNextFrame(screen.getFont(), getKeybindTooltipComponent(), mouseX, mouseY);
+            guiGraphics.setTooltipForNextFrame(screen.getFont(), getKeybindTooltipComponent(), guiGraphics.mouseX(),
+                    guiGraphics.mouseY());
         }
     }
 
@@ -136,7 +143,7 @@ public class NoSlotInteractionHandler {
         }
 
         if (Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> abstractContainerScreen) {
-            Slot hoveredSlot = abstractContainerScreen.hoveredSlot;
+            Slot hoveredSlot = getHoveredSlot(abstractContainerScreen);
             if (hoveredSlot != null && hoveredSlot.container instanceof Inventory
                     && hoveredSlot.getItem() == itemStack) {
                 if (abstractContainerScreen.getMenu().getCarried().isEmpty() && WorldSlotsStorage.isSlotLocked(

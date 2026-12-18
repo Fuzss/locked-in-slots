@@ -5,7 +5,6 @@ import fuzs.lockedinslots.common.LockedInSlots;
 import fuzs.lockedinslots.common.config.ClientConfig;
 import fuzs.lockedinslots.common.config.WorldSlotsStorage;
 import fuzs.puzzleslib.common.api.event.v1.core.EventResult;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -35,7 +34,8 @@ public class SlotOverlayHandler {
 
     public static EventResult onRenderTooltip(GuiGraphicsExtractor guiGraphics, Font font, int mouseX, int mouseY, List<ClientTooltipComponent> components, ClientTooltipPositioner positioner) {
         if (triggerTime > 0.0F && Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen) {
-            if (hoveredSlot != null && hoveredSlot.hasItem() && screen.hoveredSlot == hoveredSlot && screen.getMenu()
+            if (hoveredSlot != null && hoveredSlot.hasItem()
+                    && NoSlotInteractionHandler.getHoveredSlot(screen) == hoveredSlot && screen.getMenu()
                     .getCarried()
                     .isEmpty()) {
                 return EventResult.INTERRUPT;
@@ -45,10 +45,10 @@ public class SlotOverlayHandler {
         return EventResult.PASS;
     }
 
-    public static void renderGuiLayer(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker) {
+    public static void renderGuiLayer(GuiGraphicsExtractor guiGraphics) {
         Player player = Minecraft.getInstance().gui.hud.getCameraPlayer();
         if (player != null && hoveredSlot != null) {
-            float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
+            float partialTick = guiGraphics.deltaTracker().getGameTimeDeltaPartialTick(false);
             if (getNormalizedTriggerTime(partialTick) > 0.0F) {
                 int selectedSlot = unwrapSlot(hoveredSlot).getContainerSlot();
                 int posX = guiGraphics.guiWidth() / 2 - 90 + selectedSlot * 20 + 2;
@@ -58,7 +58,8 @@ public class SlotOverlayHandler {
         }
     }
 
-    public static void onAfterExtract(AbstractContainerScreen<?> screen, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public static void onAfterExtract(AbstractContainerScreen<?> screen, GuiGraphicsExtractor guiGraphics) {
+        float partialTick = guiGraphics.deltaTracker().getGameTimeDeltaPartialTick(false);
         if (hoveredSlot != null && getNormalizedTriggerTime(partialTick) > 0.0F) {
             guiGraphics.pose().pushMatrix();
             guiGraphics.pose().translate(screen.leftPos, screen.topPos);
@@ -110,7 +111,7 @@ public class SlotOverlayHandler {
     private static @Nullable Slot getHoveredSlot(@Nullable Screen screen, Player player) {
         if (screen instanceof AbstractContainerScreen<?> abstractContainerScreen) {
             if (abstractContainerScreen.getMenu().getCarried().isEmpty()) {
-                return abstractContainerScreen.hoveredSlot;
+                return NoSlotInteractionHandler.getHoveredSlot(abstractContainerScreen);
             }
         } else if (screen == null) {
             NonNullList<Slot> slots = player.inventoryMenu.slots;
@@ -162,7 +163,7 @@ public class SlotOverlayHandler {
 
     private static void executeTriggerAction(Minecraft minecraft, Slot slot) {
         if (isValidSlot(slot, minecraft.player)) {
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
             WorldSlotsStorage.triggerSlotLock(unwrapSlot(slot).getContainerSlot());
         }
     }

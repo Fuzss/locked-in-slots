@@ -8,6 +8,6 @@ dependencies {
 
 multiloader {
     mixins {
-        clientMixin("AbstractContainerScreenMixin", "HudMixin")
+        clientMixin("SlotWidgetMixin", "HudMixin")
     }
 }
